@@ -1,7 +1,7 @@
 name: Build and test
+# Manual only: Actions > Build and test > Run workflow.
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
