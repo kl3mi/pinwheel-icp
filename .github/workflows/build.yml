@@ -6,7 +6,8 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-15
+    # Builds for both chip types; the Apple-silicon runners were out of capacity.
+    runs-on: macos-15-intel
     timeout-minutes: 30
     env:
       BUILD_UNIVERSAL: '1'
