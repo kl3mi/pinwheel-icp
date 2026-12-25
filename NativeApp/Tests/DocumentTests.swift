@@ -67,7 +67,11 @@ import PDFKit
         let scanDOCX = try await convert(imagePDF, .pdf, .docx, "scanned.docx")
         let listing = try await Shell.run("/usr/bin/unzip", ["-l", scanDOCX.path])
         precondition(listing.stdout.contains("image1.png") && listing.stdout.contains("image2.png"))
-        do { _ = try await convert(imagePDF, .pdf, .txt, "scan.txt"); fatalError("Empty scanned text reported as success") } catch { }
+        let scanned = try await convert(imagePDF, .pdf, .txt, "scan.txt")
+        precondition(try! String(contentsOf: scanned, encoding: .utf8).contains("Tangerine"), "Scanned text must be recognized")
+        let blank = url("blank.pdf")
+        try TextRenderer.writePDF("", to: blank)
+        do { _ = try await convert(blank, .pdf, .txt, "blank.txt"); fatalError("Blank PDF reported as success") } catch { }
         let protected = url("protected.pdf")
         precondition(mergedDoc.write(to: protected, withOptions: [.userPasswordOption: "test-password", .ownerPasswordOption: "owner-password"]))
         do { _ = try await convert(protected, .pdf, .png, "locked.png"); fatalError("Locked PDF accepted") } catch { }
@@ -78,7 +82,7 @@ import PDFKit
         precondition(mixedXML.stdout.range(of: "<w:drawing>")!.lowerBound < mixedXML.stdout.range(of: "Open Tangerine")!.lowerBound)
         precondition(mixedXML.stdout.contains("w:type=\"page\""))
         print("PASS mixed scanned/text PDF -> DOCX preserves page order and breaks")
-        print("PASS PDF merge/reorder/rotate, images-to-PDF, multipage export, scanned DOCX, scanned/locked rejection")
+        print("PASS PDF merge/reorder/rotate, images-to-PDF, multipage export, scanned DOCX, text recognition, blank/locked rejection")
         let srt = "1\n00:00:01,250 --> 00:00:03,000\nHello <i>world</i>\n\n2\n00:00:04,000 --> 00:00:05,000\nSecond cue\n"
         try srt.write(to: url("captions.srt"), atomically: true, encoding: .utf8)
         let vtt = try await convert(url("captions.srt"), .srt, .vtt, "captions.vtt")

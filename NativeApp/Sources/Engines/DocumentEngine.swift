@@ -158,13 +158,9 @@ struct DocumentEngine: ConversionEngine {
         let pageCount = document.pageCount
         switch request.target {
         case .txt:
-            var text = ""
-            for index in 0..<pageCount {
-                if let page = document.page(at: index), let content = page.string { text += content + "\n\n" }
-                request.progress(Double(index + 1) / Double(pageCount))
-            }
-            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw OpenTangerineError.invalidInput("This PDF has no selectable text. Scanned pages require OCR, which is not supported yet.")
+            let text = try TextRecognizer.text(ofPDF: request.source, progress: request.progress)
+            guard !text.isEmpty else {
+                throw OpenTangerineError.invalidInput("No text was found in this PDF.")
             }
             try text.write(to: request.destination, atomically: true, encoding: .utf8)
         case .jpg, .png:
@@ -172,9 +168,9 @@ struct DocumentEngine: ConversionEngine {
                 guard let image = PDFRenderer.render(page: page) else { throw OpenTangerineError.encodeFailed(request.destination.lastPathComponent) }
                 try ImageIOBridge.write(image, to: request.destination, format: request.target, quality: 0.92)
             } else {
-                let folder = request.destination.deletingPathExtension()
+                // Several pages become a folder of images.
+                let folder = request.destination
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                defer { try? FileManager.default.removeItem(at: folder) }
                 let base = ConversionMatrix.strippedBaseName(request.source.lastPathComponent)
                 for index in 0..<pageCount {
                     guard let page = document.page(at: index), let image = PDFRenderer.render(page: page) else { throw OpenTangerineError.encodeFailed("PDF page \(index + 1)") }
@@ -182,8 +178,6 @@ struct DocumentEngine: ConversionEngine {
                     try ImageIOBridge.write(image, to: pageURL, format: request.target, quality: 0.92)
                     request.progress(Double(index + 1) / Double(pageCount))
                 }
-                try? FileManager.default.removeItem(at: request.destination)
-                try FileManager.default.moveItem(at: folder, to: request.destination)
             }
         case .docx:
             var blocks: [DocxWriter.Block] = []

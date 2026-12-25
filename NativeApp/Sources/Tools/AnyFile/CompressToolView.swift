@@ -46,6 +46,7 @@ struct CompressToolView: View {
         )
     }
 
+    private var hasPDFs: Bool { session.files.contains { FileFormat.detect($0) == .pdf } }
     private var hasImages: Bool { session.files.contains { FileFormat.detect($0)?.category == .image } }
 
     var body: some View {
@@ -75,6 +76,12 @@ struct CompressToolView: View {
                 SegmentedPicker(selection: $settings.compressionPreset, options: CompressionPreset.allCases.map { ($0, $0.title) })
             }
             FormHint(settings.compressionPreset == .balanced ? "Noticeably smaller with little visible change." : "Smallest output; quality loss is visible.")
+
+            if hasPDFs && settings.compressionPreset == .strong {
+                Label("Strong turns PDF pages into pictures: text can no longer be selected or searched.", systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+            }
 
             if hasImages {
                 FormRow(title: "Image size") {
@@ -107,7 +114,7 @@ struct CompressToolView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .card()
 
-            Text("\(session.files.count) file\(session.files.count == 1 ? "" : "s"), \(FileSizeFormatter.string(totalSize)) total. Originals stay untouched; compressed copies are saved to \(settings.outputLocation.title.lowercased()).")
+            Text("\(session.files.count) file\(session.files.count == 1 ? "" : "s"), \(FileSizeFormatter.string(totalSize)) total. Originals stay untouched; compressed copies go \(settings.outputLocation.phrase).")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -118,12 +125,22 @@ struct CompressToolView: View {
         let preset = settings.compressionPreset
         let target = perFileTarget
         let resize = resize
+        var taken: Set<String> = []
         for url in session.files {
             let format = Compressor.outputFormat(for: url)
             let base = ConversionMatrix.strippedBaseName(url.lastPathComponent)
-            let destination = ConversionMatrix.uniqueURL(directory: settings.outputLocation.directory(for: url), baseName: base, suffix: "compressed", ext: format.fileExtension)
-            JobRunner.shared.run(title: "Compressing", detail: "\(url.lastPathComponent)", symbol: ToolID.compress.symbol) { progress in
+            let destination = ConversionMatrix.uniqueURL(directory: settings.outputLocation.directory(for: url), baseName: base, suffix: "compressed", ext: format.fileExtension, existing: taken)
+            taken.insert(destination.lastPathComponent)
+            let job = Job(title: "Compressing", detail: url.lastPathComponent, symbol: ToolID.compress.symbol)
+            JobRunner.shared.enqueue(job) { progress in
                 try await Compressor.compress(url, preset: preset, resizeLongEdge: resize, targetBytes: target, to: destination, progress: progress)
+                if target == nil, FileSizeFormatter.size(of: destination) >= FileSizeFormatter.size(of: url) {
+                    try? FileManager.default.removeItem(at: destination)
+                    throw OpenTangerineError.invalidInput("Already compact. A compressed copy would not be smaller.")
+                }
+                let missedTarget = target.map { FileSizeFormatter.size(of: destination) > $0 } ?? false
+                let summary = FileSizeFormatter.change(from: url, to: destination) + (missedTarget ? " (above target)" : "")
+                await MainActor.run { job.summary = summary }
                 return [destination]
             }
         }

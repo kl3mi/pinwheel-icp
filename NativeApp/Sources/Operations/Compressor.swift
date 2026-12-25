@@ -15,7 +15,7 @@ enum Compressor {
             try PDFOps.compress(url, strong: preset == .strong, to: destination)
             progress(1)
         default:
-            throw OpenTangerineError.invalidInput("\(format.displayName) files can't be compressed. Convert to ZIP instead.")
+            throw OpenTangerineError.invalidInput("\(format.displayName) files can't be compressed here. Use File Actions → Zip instead.")
         }
     }
 

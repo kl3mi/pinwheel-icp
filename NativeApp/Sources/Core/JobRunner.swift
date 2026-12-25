@@ -10,6 +10,8 @@ final class Job: ObservableObject, Identifiable {
     @Published var progress: Double = 0
     @Published var status: Status = .waiting
     var outputs: [URL] = []
+    /// Shown instead of "Ready" once the job is done.
+    var summary: String?
     var task: Task<Void, Never>?
 
     enum Status: Equatable {
@@ -46,6 +48,7 @@ final class JobRunner: ObservableObject {
     private var jobSubscriptions: [UUID: AnyCancellable] = [:]
     private var resultsHovered = false
     private var reservedDestinations: [UUID: URL] = [:]
+    private var pendingReveal: [URL] = []
 
     private let presentsHUD: Bool
     init(presentsHUD: Bool = true) { self.presentsHUD = presentsHUD }
@@ -61,10 +64,11 @@ final class JobRunner: ObservableObject {
                 continue
             }
             let directory = AppSettings.shared.outputLocation.directory(for: url)
-            let reserved = Set(reservedDestinations.values.filter {
-                $0.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL
-            }.map(\.lastPathComponent))
-            let destination = ConversionMatrix.outputURL(for: url, target: target, in: directory, existing: reserved)
+            let reserved = reservedNames(in: directory)
+            // A PDF with several pages becomes a folder of images, so do not name it like a single image.
+            let destination = source == .pdf && target.category == .image && PDFOps.pageCount(url) > 1
+                ? ConversionMatrix.uniqueDirectory(directory: directory, name: "\(ConversionMatrix.strippedBaseName(url.lastPathComponent)) pages", existing: reserved)
+                : ConversionMatrix.outputURL(for: url, target: target, in: directory, existing: reserved)
             DiagnosticLog.log("destination \(destination.path)")
             reservedDestinations[job.id] = destination
             enqueue(job) { progress in
@@ -75,7 +79,34 @@ final class JobRunner: ObservableObject {
         }
     }
 
-    func enqueue(_ job: Job, work: @escaping (@escaping (Double) -> Void) async throws -> [URL]) {
+    private func reservedNames(in directory: URL) -> Set<String> {
+        Set(reservedDestinations.values.filter {
+            $0.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL
+        }.map(\.lastPathComponent))
+    }
+
+    /// Resizes and converts images in one drop, using the preset from Settings.
+    func quickImages(_ urls: [URL]) {
+        let settings = AppSettings.shared
+        let format = settings.quickFormat, longEdge = settings.quickLongEdge, quality = settings.quickQuality
+        for url in urls {
+            let job = Job(title: "Quick \(format.displayName)", detail: url.lastPathComponent, symbol: "bolt")
+            let directory = settings.outputLocation.directory(for: url)
+            let destination = ConversionMatrix.uniqueURL(directory: directory, baseName: ConversionMatrix.strippedBaseName(url.lastPathComponent), suffix: "small", ext: format.fileExtension, existing: reservedNames(in: directory))
+            reservedDestinations[job.id] = destination
+            enqueue(job) { progress in
+                let image = ImageIOBridge.resized(try ImageIOBridge.load(url), longEdge: longEdge)
+                progress(0.4)
+                try await ImageIOBridge.writeAnyFormat(image, to: destination, format: format, quality: quality)
+                let summary = FileSizeFormatter.change(from: url, to: destination)
+                await MainActor.run { job.summary = summary }
+                return [destination]
+            }
+        }
+    }
+
+    // `work` is @Sendable so it runs off the main thread; otherwise it would inherit the caller's main actor and freeze the interface.
+    func enqueue(_ job: Job, work: @escaping @Sendable (@escaping (Double) -> Void) async throws -> [URL]) {
         // Completed results belong to the previous interaction, not the next batch.
         for old in jobs where old.status.isFinished { jobSubscriptions[old.id] = nil }
         jobs.removeAll { $0.status.isFinished }
@@ -110,9 +141,7 @@ final class JobRunner: ObservableObject {
                 job.progress = 1
                 job.status = .done
                 DiagnosticLog.log("job done: \(job.detail) -> \(outputs.map(\.lastPathComponent))")
-                if AppSettings.shared.revealInFinder, !outputs.isEmpty {
-                    NSWorkspace.shared.activateFileViewerSelecting(outputs)
-                }
+                pendingReveal += outputs
             } catch is CancellationError {
                 DiagnosticLog.log("job cancelled: \(job.detail)")
                 job.status = .cancelled
@@ -133,7 +162,14 @@ final class JobRunner: ObservableObject {
         guard !jobs.isEmpty else { return }
         if jobs.contains(where: { !$0.status.isFinished }) {
             CompanionState.shared.set(.processing)
-        } else if jobs.contains(where: { if case .failed = $0.status { return true }; return false }) {
+            return
+        }
+        // Reveal the whole batch once, not once per file.
+        if AppSettings.shared.revealInFinder, !pendingReveal.isEmpty {
+            NSWorkspace.shared.activateFileViewerSelecting(pendingReveal)
+        }
+        pendingReveal = []
+        if jobs.contains(where: { if case .failed = $0.status { return true }; return false }) {
             CompanionState.shared.set(.failed)
         } else if jobs.contains(where: { $0.status == .cancelled }) {
             CompanionState.shared.set(.cancelled)
@@ -157,7 +193,7 @@ final class JobRunner: ObservableObject {
         dismissAll()
     }
 
-    func run(title: String, detail: String, symbol: String = "arrow.triangle.2.circlepath", work: @escaping (@escaping (Double) -> Void) async throws -> [URL]) {
+    func run(title: String, detail: String, symbol: String = "arrow.triangle.2.circlepath", work: @escaping @Sendable (@escaping (Double) -> Void) async throws -> [URL]) {
         enqueue(Job(title: title, detail: detail, symbol: symbol), work: work)
     }
 
@@ -172,7 +208,11 @@ final class JobRunner: ObservableObject {
         CompanionState.shared.set(.watching)
         watchWheel()
     }
-    func endWatching() { if jobs.isEmpty { hud?.hide() } }
+    func endWatching() {
+        guard jobs.isEmpty else { return }
+        resultsHovered = false
+        hud?.hide()
+    }
 
     private func showHUD() {
         guard presentsHUD else { return }
@@ -188,25 +228,25 @@ final class JobRunner: ObservableObject {
     }
 
     func hoverResults(_ hovering: Bool) {
-        guard AppSettings.shared.progressStyle == .card else { return }
         resultsHovered = hovering
         if hovering { hideWorkItem?.cancel() } else { scheduleHide() }
     }
 
     private func scheduleHide() {
         guard !jobs.isEmpty else { return }
-        guard AppSettings.shared.progressStyle == .pill || !resultsHovered else { return }
+        guard !resultsHovered else { return }
         guard jobs.allSatisfy({ $0.status.isFinished }) else { return }
         guard !jobs.contains(where: { if case .failed = $0.status { return true }; return false }) else { return }
         hideWorkItem?.cancel()
         let item = DispatchWorkItem { [weak self] in
             guard let self else { return }
+            self.resultsHovered = false
             self.hud?.hide()
             self.jobs.removeAll()
             self.jobSubscriptions.removeAll()
         }
         hideWorkItem = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + (AppSettings.shared.progressStyle == .pill ? 2 : 8), execute: item)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (AppSettings.shared.progressStyle == .pill ? 5 : 8), execute: item)
     }
 
     func dismiss(_ job: Job) {
@@ -221,6 +261,7 @@ final class JobRunner: ObservableObject {
 
     func dismissAll() {
         resultsHovered = false
+        pendingReveal = []
         hideWorkItem?.cancel()
         jobs.removeAll()
         jobSubscriptions.removeAll()
@@ -617,7 +658,7 @@ struct JobCardView: View {
         switch job.status {
         case .waiting: return "\(job.detail) · Waiting"
         case .running: return "\(job.detail) · \(Int((job.progress * 100).rounded()))%"
-        case .done: return "\(job.detail) · Done"
+        case .done: return "\(job.detail) · \(job.summary ?? "Done")"
         case .cancelled: return "\(job.detail) · Cancelled"
         case .failed(let message): return "\(job.detail) · \(message)"
         }

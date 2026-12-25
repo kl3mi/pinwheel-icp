@@ -26,10 +26,13 @@ import AppKit
         runner.enqueue(completedJob) { _ in [] }
         await completedJob.task?.value
         runner.hoverResults(true)
-        try await Task.sleep(nanoseconds: 2_300_000_000)
-        precondition(runner.jobs.isEmpty, "Completed notch must dismiss even when hovered")
+        try await Task.sleep(nanoseconds: 5_300_000_000)
+        precondition(!runner.jobs.isEmpty, "Results must stay while the pointer is on them")
+        runner.hoverResults(false)
+        try await Task.sleep(nanoseconds: 5_300_000_000)
+        precondition(runner.jobs.isEmpty, "Completed notch must dismiss once the pointer leaves")
         settings.progressStyle = oldStyle
-        print("PASS vector drag rejection, app exclusions, radial hit regions and two-second notch dismissal")
+        print("PASS vector drag rejection, app exclusions, radial hit regions and notch dismissal")
         let state = CompanionState.shared
         state.set(.watching)
         state.watch(label: "PNG", direction: 3)

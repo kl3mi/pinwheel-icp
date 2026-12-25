@@ -5,6 +5,7 @@ enum RadialAction: Hashable {
     case convert(FileFormat)
     case tool(ToolID)
     case fileAction(FileAction)
+    case quickImage
 }
 
 struct RadialItem: Identifiable, Hashable {
@@ -12,6 +13,8 @@ struct RadialItem: Identifiable, Hashable {
     let label: String
     let detail: String
     let symbol: String
+    /// Extra line in the middle of the wheel while this item is highlighted.
+    var hint: String?
 
     var id: RadialAction { action }
 
@@ -20,6 +23,14 @@ struct RadialItem: Identifiable, Hashable {
         label = fileAction.rawValue
         detail = fileAction.rawValue
         symbol = fileAction.symbol
+    }
+
+    init(quickFormat format: FileFormat, longEdge: Int, quality: Double) {
+        action = .quickImage
+        label = "QUICK"
+        detail = "Resize and convert to \(format.displayName)"
+        symbol = "bolt"
+        hint = format.displayName + (longEdge > 0 ? " · \(longEdge) px" : "") + (format == .png ? "" : " · \(Int((quality * 100).rounded()))%")
     }
 
     init(format: FileFormat) {
@@ -143,6 +154,7 @@ struct RadialWheelView: View {
     var items: [RadialItem]
     var highlighted: Int?
     var title: String
+    var caption: String
     var emptyMessage: String
     var emptyDetail: String
     var geometry: RadialGeometry
@@ -213,13 +225,21 @@ struct RadialWheelView: View {
     }
 
     private var pill: some View {
-        Text(title)
-            .font(.system(size: 13, weight: .semibold, design: .rounded))
+        VStack(spacing: 1) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .minimumScaleFactor(0.7)
+                .allowsTightening(true)
+            if !caption.isEmpty {
+                Text(caption)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .truncationMode(.middle)
+            }
+        }
             .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .allowsTightening(true)
             .padding(.horizontal, 12)
-            .frame(height: 34)
+            .frame(height: 44)
             .frame(maxWidth: geometry.innerRadius * 2 - 8)
             .glassSurface(in: Capsule())
     }
@@ -257,7 +277,7 @@ final class RadialView: NSView {
     var onDragEntered: ((NSDraggingInfo) -> Void)?
     var onDragSessionEnded: (() -> Void)?
     var interactive = false
-    var advancedMode = false { didSet { refresh() } }
+    var modeTitle = "CONVERT" { didSet { refresh() } }
 
     private(set) var highlighted: Int? {
         didSet {
@@ -281,7 +301,7 @@ final class RadialView: NSView {
     private var geometry: RadialGeometry { RadialGeometry(count: items.count) }
 
     override init(frame frameRect: NSRect) {
-        host = PassthroughHostingView(rootView: RadialWheelView(items: [], highlighted: nil, title: "", emptyMessage: "", emptyDetail: "", geometry: RadialGeometry(count: 0)))
+        host = PassthroughHostingView(rootView: RadialWheelView(items: [], highlighted: nil, title: "", caption: "", emptyMessage: "", emptyDetail: "", geometry: RadialGeometry(count: 0)))
         super.init(frame: frameRect)
         let promiseTypes = NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) }
         registerForDraggedTypes([.fileURL, NSPasteboard.PasteboardType("com.apple.finder.node")] + promiseTypes)
@@ -314,16 +334,19 @@ final class RadialView: NSView {
 
     private func refresh() {
         let title: String
+        var caption = subtitle
         if let highlighted, highlighted < items.count {
             title = items[highlighted].label
+            caption = items[highlighted].hint ?? subtitle
         } else {
-            title = items.count == 1 ? items[0].label : (advancedMode ? "TOOLS" : "CONVERT")
+            title = items.count == 1 ? items[0].label : modeTitle
         }
         host.rootView = RadialWheelView(
             presentationID: presentationID,
             items: items,
             highlighted: highlighted,
             title: title,
+            caption: caption,
             emptyMessage: emptyMessage,
             emptyDetail: subtitle,
             geometry: geometry

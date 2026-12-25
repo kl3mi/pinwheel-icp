@@ -59,6 +59,10 @@ enum FileSizeFormatter {
         ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
 
+    static func change(from source: URL, to output: URL) -> String {
+        "\(string(size(of: source))) → \(string(size(of: output)))"
+    }
+
     static func size(of url: URL) -> Int64 {
         (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int64) ?? 0
     }

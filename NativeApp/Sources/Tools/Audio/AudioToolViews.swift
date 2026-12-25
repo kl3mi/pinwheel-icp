@@ -124,9 +124,12 @@ struct NormalizeAudioToolView: View {
 
     private func save() {
         let files = session.files, target = target, range = range, peak = truePeak
+        var taken: Set<String> = []
         let outputs = files.map { url -> (URL, FileFormat) in
             let format = AudioOps.outputFormat(for: url)
-            return (ConversionMatrix.uniqueURL(directory: AppSettings.shared.outputLocation.directory(for: url), baseName: ConversionMatrix.strippedBaseName(url.lastPathComponent), suffix: "normalized", ext: format.fileExtension), format)
+            let destination = ConversionMatrix.uniqueURL(directory: AppSettings.shared.outputLocation.directory(for: url), baseName: ConversionMatrix.strippedBaseName(url.lastPathComponent), suffix: "normalized", ext: format.fileExtension, existing: taken)
+            taken.insert(destination.lastPathComponent)
+            return (destination, format)
         }
         session.run(title: "Normalizing", detail: "\(files.count) file\(files.count == 1 ? "" : "s")") { progress in
             for (index, url) in files.enumerated() {

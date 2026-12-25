@@ -8,9 +8,9 @@ A personal build of [Open Tangerine](https://github.com/sintaxerrorpvtltd/Open-T
 
 | While dragging files | Wheel |
 |---|---|
-| **Shift** | Convert to another format; PDFs also get Edit, Merge, Organize and Split |
+| **Shift** | Convert to another format. Images also get Quick (resize and convert in one drop, set in Settings); PDFs also get Edit, Merge, Organize and Split |
 | **Command** | Tools: compress, crop, resize, redact, PDF and media tools |
-| **Control** | File actions: reveal, copy files, copy paths, duplicate, SHA-256 |
+| **Control** | File actions: copy text from images and PDFs (recognized on this Mac), zip, copy files, copy paths, duplicate, SHA-256 |
 
 The menu-bar icon opens the same wheels through a file picker. Results are saved next to the original unless you change that in Settings, and existing files are not replaced.
 

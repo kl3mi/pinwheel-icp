@@ -82,6 +82,14 @@ struct OpenTangerineTests {
             try expectEqual(ConversionMatrix.targets(for: []), [])
         }
 
+        runner.test("unsupported files are left out of a selection") {
+            let files = ["a.jpg", "b.xlsx", "c.docx", "d.pdf"].map { URL(fileURLWithPath: "/tmp/\($0)") }
+            try expectEqual(ConversionMatrix.convertible(files).map(\.lastPathComponent), ["a.jpg", "d.pdf"])
+            try expectEqual(ToolID.usable(files).map(\.lastPathComponent), ["a.jpg", "d.pdf"])
+            try expect(FileAction.text.applies(to: [.jpg, .pdf], count: 2), "text from images and PDFs")
+            try expect(!FileAction.text.applies(to: [.jpg], count: 2), "unknown file has no text action")
+        }
+
         runner.test("format detection from extension and aliases") {
             try expectEqual(FileFormat.detect(URL(fileURLWithPath: "/tmp/Photo.JPEG")), .jpg)
             try expectEqual(FileFormat.detect(URL(fileURLWithPath: "/tmp/a.tif")), .tiff)
@@ -113,6 +121,7 @@ struct OpenTangerineTests {
             try expectEqual(suffixed.lastPathComponent, "photo compressed.jpg")
             try Data().write(to: suffixed)
             try expectEqual(ConversionMatrix.uniqueURL(directory: dir, baseName: "photo", suffix: "compressed", ext: "jpg").lastPathComponent, "photo compressed 2.jpg")
+            try expectEqual(ConversionMatrix.uniqueURL(directory: dir, baseName: "new", suffix: "small", ext: "jpg", existing: ["new small.jpg"]).lastPathComponent, "new small 2.jpg")
             try expectEqual(ConversionMatrix.uniqueURL(directory: dir, baseName: "photo", suffix: "", ext: "pdf").lastPathComponent, "photo.pdf")
             try FileManager.default.createDirectory(at: dir.appendingPathComponent("clip clips"), withIntermediateDirectories: true)
             try expectEqual(ConversionMatrix.uniqueDirectory(directory: dir, name: "clip clips").lastPathComponent, "clip clips 2")
@@ -206,6 +215,9 @@ struct OpenTangerineTests {
         runner.test("sf symbols resolve") {
             for tool in ToolID.allCases {
                 try expect(NSImage(systemSymbolName: tool.symbol, accessibilityDescription: nil) != nil, "\(tool.rawValue) symbol \(tool.symbol)")
+            }
+            for symbol in FileAction.allCases.map(\.symbol) + ["bolt"] {
+                try expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "symbol \(symbol)")
             }
             for category in FormatCategory.allCases {
                 try expect(NSImage(systemSymbolName: category.symbol, accessibilityDescription: nil) != nil, "\(category.rawValue) symbol")

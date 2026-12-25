@@ -34,7 +34,7 @@ enum Engines {
         }
         DiagnosticLog.log("engine \(type(of: engine)) \(request.sourceFormat.rawValue) -> \(request.target.rawValue) src=\(request.source.path)")
         let temp = request.destination.deletingLastPathComponent()
-            .appendingPathComponent(".opentangerine-\(UUID().uuidString).\(request.destination.pathExtension)")
+            .appendingPathComponent(".opentangerine-\(UUID().uuidString)" + (request.destination.pathExtension.isEmpty ? "" : ".\(request.destination.pathExtension)"))
         let staged = ConversionRequest(
             source: request.source,
             sourceFormat: request.sourceFormat,

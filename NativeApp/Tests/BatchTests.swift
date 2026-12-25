@@ -49,6 +49,33 @@ import ImageIO
             precondition(decoded.width == 32 && decoded.height == 24)
         }
         print("PASS four PNG batch -> four JPEG outputs; overlapping batches reserve unique names")
+        let twin = root.appendingPathComponent("image-1.jpeg")
+        try ImageIOBridge.write(image, to: twin, format: .jpg)
+        let previousFormat = settings.quickFormat, previousEdge = settings.quickLongEdge
+        settings.quickFormat = .jpg
+        settings.quickLongEdge = 16
+        defer { settings.quickFormat = previousFormat; settings.quickLongEdge = previousEdge }
+        runner.dismissAll()
+        runner.quickImages([files[0], twin])
+        let quick = runner.jobs
+        for job in quick { await job.task?.value }
+        precondition(quick.allSatisfy { $0.status == .done && $0.summary != nil })
+        let small = quick.flatMap(\.outputs)
+        precondition(Set(small).count == 2, "Same-named sources need separate outputs")
+        for output in small { precondition(try! ImageIOBridge.load(output).width == 16) }
+        let document = root.appendingPathComponent("report.pdf")
+        try PDFOps.fromImages(Array(files.prefix(2)), to: document, progress: { _ in })
+        runner.dismissAll()
+        runner.convert([document], to: .png)
+        let export = runner.jobs[0]
+        await export.task?.value
+        precondition(export.status == .done && export.outputs[0].lastPathComponent == "report pages")
+        precondition(try! fm.contentsOfDirectory(atPath: export.outputs[0].path).count == 2)
+        let archive = root.appendingPathComponent("files.zip")
+        try await FileAction.zipFiles(files, to: archive)
+        let listing = try await Shell.run("/usr/bin/unzip", ["-l", archive.path])
+        precondition(listing.succeeded && files.allSatisfy { listing.stdout.contains($0.lastPathComponent) })
+        print("PASS quick preset, PDF pages folder and zip")
         let tiff = root.appendingPathComponent("mixed.tiff")
         try ImageIOBridge.write(image, to: tiff, format: .tiff)
         precondition(ConversionMatrix.targets(for: [.png, .tiff]).contains(.jpg))

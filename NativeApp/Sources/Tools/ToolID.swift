@@ -99,12 +99,12 @@ enum ToolID: String, CaseIterable, Identifiable {
         case .compress: return "COMPRESS"
         case .editMetadata: return "METADATA"
         case .editImage: return "EDIT"
-        case .frameImage: return "ADD BG"
+        case .frameImage: return "FRAME"
         case .cropImage, .cropVideo: return "CROP"
         case .redactImage, .redactVideo: return "REDACT"
         case .resizeImage: return "RESIZE"
         case .rotateImage: return "ROTATE"
-        case .createPDF: return "PDF"
+        case .createPDF: return "MAKE PDF"
         case .createCollage: return "COLLAGE"
         case .trimVideo, .trimAudio: return "TRIM"
         case .changeVideoSpeed: return "SPEED"
@@ -195,6 +195,11 @@ enum ToolID: String, CaseIterable, Identifiable {
 
     static func available(for formats: [FileFormat]) -> [ToolID] {
         allCases.filter { $0.applies(to: formats) }
+    }
+
+    /// The files in a selection that at least one tool can open.
+    static func usable(_ urls: [URL]) -> [URL] {
+        urls.filter { FileFormat.detect($0).map { !available(for: [$0]).isEmpty } ?? false }
     }
 
     static var total: Int { allCases.count }

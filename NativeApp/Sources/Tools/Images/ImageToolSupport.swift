@@ -37,9 +37,12 @@ enum ImageToolSupport {
     static func saveEach(_ session: ToolSession, suffix: String, title: String, detail: String, render: @escaping (URL, CGImage) throws -> CGImage) {
         let files = session.files
         let quality = AppSettings.shared.jpegQuality
+        var taken: Set<String> = []
         let destinations = files.map { url -> (URL, FileFormat) in
             let output = outputFormat(for: url)
-            return (ConversionMatrix.uniqueURL(directory: AppSettings.shared.outputLocation.directory(for: url), baseName: ConversionMatrix.strippedBaseName(url.lastPathComponent), suffix: suffix, ext: output.fileExtension), output)
+            let destination = ConversionMatrix.uniqueURL(directory: AppSettings.shared.outputLocation.directory(for: url), baseName: ConversionMatrix.strippedBaseName(url.lastPathComponent), suffix: suffix, ext: output.fileExtension, existing: taken)
+            taken.insert(destination.lastPathComponent)
+            return (destination, output)
         }
         session.run(title: title, detail: detail) { progress in
             var outputs: [URL] = []

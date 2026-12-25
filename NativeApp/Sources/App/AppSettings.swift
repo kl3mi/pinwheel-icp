@@ -32,6 +32,14 @@ enum OutputLocation: String, CaseIterable, Identifiable {
         }
     }
 
+    var phrase: String {
+        switch self {
+        case .besideOriginal: return "next to the originals"
+        case .downloads: return "to Downloads"
+        case .desktop: return "to the Desktop"
+        }
+    }
+
     func directory(for source: URL) -> URL {
         switch self {
         case .besideOriginal: return source.deletingLastPathComponent()
@@ -133,6 +141,21 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(jpegQuality, forKey: "jpegQuality") }
     }
 
+    static let quickFormats: [FileFormat] = [.jpg, .webp, .heic, .png]
+
+    @Published var quickFormat: FileFormat {
+        didSet { defaults.set(quickFormat.rawValue, forKey: "quickFormat") }
+    }
+
+    /// Longest edge in pixels; 0 keeps the size.
+    @Published var quickLongEdge: Int {
+        didSet { defaults.set(quickLongEdge, forKey: "quickLongEdge") }
+    }
+
+    @Published var quickQuality: Double {
+        didSet { defaults.set(quickQuality, forKey: "quickQuality") }
+    }
+
     @Published var appearanceMode: AppearanceMode {
         didSet {
             defaults.set(appearanceMode.rawValue, forKey: "appearanceMode")
@@ -156,6 +179,9 @@ final class AppSettings: ObservableObject {
         }
         ffmpegPath = defaults.string(forKey: "ffmpegPath") ?? ""
         jpegQuality = defaults.object(forKey: "jpegQuality") as? Double ?? 0.9
+        quickFormat = FileFormat(rawValue: defaults.string(forKey: "quickFormat") ?? "") ?? .jpg
+        quickLongEdge = defaults.object(forKey: "quickLongEdge") as? Int ?? 1600
+        quickQuality = defaults.object(forKey: "quickQuality") as? Double ?? 0.8
         appearanceMode = AppearanceMode(rawValue: defaults.string(forKey: "appearanceMode") ?? "") ?? .system
         if #available(macOS 13.0, *) {
             launchAtLogin = SMAppService.mainApp.status == .enabled

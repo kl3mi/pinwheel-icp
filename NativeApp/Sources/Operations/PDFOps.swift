@@ -21,6 +21,8 @@ enum PDFOps {
         return document
     }
 
+    static func pageCount(_ url: URL) -> Int { PDFDocument(url: url)?.pageCount ?? 0 }
+
     static func merge(_ urls: [URL], to destination: URL) throws {
         guard !urls.isEmpty else { throw OpenTangerineError.invalidInput("Choose at least one PDF to merge.") }
         let output = PDFDocument()

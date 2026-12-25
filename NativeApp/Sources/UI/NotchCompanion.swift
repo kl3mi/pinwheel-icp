@@ -114,7 +114,7 @@ struct NotchJobRow: View {
     private var detail: String {
         switch job.status {
         case .failed(let message): return message
-        case .done: return "Ready · " + job.detail
+        case .done: return (job.summary ?? "Ready") + " · " + job.detail
         case .cancelled: return "Cancelled · " + job.detail
         case .waiting: return "Waiting · " + job.detail
         case .running: return job.detail

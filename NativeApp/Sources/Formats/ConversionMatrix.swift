@@ -38,6 +38,21 @@ enum ConversionMatrix {
         return common
     }
 
+    /// The files in a selection that can be converted at all.
+    static func convertible(_ urls: [URL]) -> [URL] {
+        urls.filter { FileFormat.detect($0).map { !targets(for: $0).isEmpty } ?? false }
+    }
+
+    /// False for formats that need FFmpeg when it is not installed.
+    static func canWrite(_ target: FileFormat) -> Bool {
+        switch target.category {
+        case .image: return ImageIOBridge.canEncodeNatively(target) || target == .webp || (target != .heic && FFmpeg.isAvailable)
+        case .audio: return AudioEngine.nativeTargets.contains(target) || FFmpeg.isAvailable
+        case .video: return VideoEngine.nativeTargets.contains(target) || FFmpeg.isAvailable
+        case .document, .subtitle, .archive: return true
+        }
+    }
+
     static var totalConversions: Int {
         FileFormat.allCases.reduce(0) { $0 + targets(for: $1).count }
     }
@@ -54,22 +69,22 @@ enum ConversionMatrix {
         return directory.appendingPathComponent(candidate)
     }
 
-    static func uniqueURL(directory: URL, baseName: String, suffix: String, ext: String) -> URL {
+    static func uniqueURL(directory: URL, baseName: String, suffix: String, ext: String, existing: Set<String> = []) -> URL {
         let fm = FileManager.default
         var candidate = suffix.isEmpty ? "\(baseName).\(ext)" : "\(baseName) \(suffix).\(ext)"
         var counter = 2
-        while fm.fileExists(atPath: directory.appendingPathComponent(candidate).path) {
+        while existing.contains(candidate) || fm.fileExists(atPath: directory.appendingPathComponent(candidate).path) {
             candidate = suffix.isEmpty ? "\(baseName) \(counter).\(ext)" : "\(baseName) \(suffix) \(counter).\(ext)"
             counter += 1
         }
         return directory.appendingPathComponent(candidate)
     }
 
-    static func uniqueDirectory(directory: URL, name: String) -> URL {
+    static func uniqueDirectory(directory: URL, name: String, existing: Set<String> = []) -> URL {
         let fm = FileManager.default
         var candidate = name
         var counter = 2
-        while fm.fileExists(atPath: directory.appendingPathComponent(candidate).path) {
+        while existing.contains(candidate) || fm.fileExists(atPath: directory.appendingPathComponent(candidate).path) {
             candidate = "\(name) \(counter)"
             counter += 1
         }

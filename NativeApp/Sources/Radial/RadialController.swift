@@ -25,7 +25,8 @@ final class RadialPanel: NSPanel {
 final class RadialController: DragMonitorDelegate {
     private var panel: RadialPanel?
     private var urls: [URL] = []
-    private var formats: [FileFormat] = []
+    /// The part of `urls` the current wheel can act on.
+    private var selection: [URL] = []
     private var advanced = false
     private var actions = false
     private var visible = false
@@ -88,7 +89,6 @@ final class RadialController: DragMonitorDelegate {
     private func present(urls: [URL], at point: NSPoint, advanced: Bool) {
         self.urls = urls
         self.advanced = advanced
-        formats = urls.compactMap(FileFormat.detect)
         let screen = NSScreen.screens.first { NSMouseInRect(point, $0.frame, false) } ?? NSScreen.main ?? NSScreen.screens[0]
         let panel = self.panel ?? RadialPanel(screen: screen)
         panel.setFrame(screen.frame, display: false)
@@ -96,7 +96,6 @@ final class RadialController: DragMonitorDelegate {
 
         let view = panel.radialView
         view.interactive = pickerMode
-        view.advancedMode = advanced
         let clamped = clampedCenter(point, in: screen.frame, radius: view.discRadius + 48)
         view.center = NSPoint(x: clamped.x - screen.frame.minX, y: clamped.y - screen.frame.minY)
         view.onSelect = { [weak self] item in self?.select(item) }
@@ -133,7 +132,6 @@ final class RadialController: DragMonitorDelegate {
     private func adopt(_ dragged: [URL]) {
         guard !pickerMode, visible, !dragged.isEmpty, dragged != urls else { return }
         urls = dragged
-        formats = dragged.compactMap(FileFormat.detect)
         reloadItems()
     }
 
@@ -146,37 +144,49 @@ final class RadialController: DragMonitorDelegate {
 
     private func reloadItems() {
         guard let view = panel?.radialView else { return }
-        view.advancedMode = advanced
-        let count = urls.count
-        if count == 0 {
+        view.modeTitle = actions ? "FILE ACTIONS" : advanced ? "TOOLS" : "CONVERT"
+        guard !urls.isEmpty else {
+            selection = []
             view.items = []
             view.subtitle = "Move the files over the wheel"
-            view.emptyMessage = advanced ? "Drop here for tools" : "Drop here to convert"
+            view.emptyMessage = actions ? "Drop here for file actions" : advanced ? "Drop here for tools" : "Drop here to convert"
             return
         }
-        view.subtitle = count == 1 ? urls[0].lastPathComponent : "\(count) files"
-        if actions {
-            view.items = FileAction.allCases.map(RadialItem.init(fileAction:))
-            view.emptyMessage = "No file actions"
-            return
-        }
-        if formats.count != urls.count {
+        selection = actions ? urls : advanced ? ToolID.usable(urls) : ConversionMatrix.convertible(urls)
+        guard !selection.isEmpty else {
             view.items = []
-            view.emptyMessage = "Selection includes unsupported files"
+            view.emptyMessage = urls.count == 1 ? "This file type isn’t supported" : "These file types aren’t supported"
+            view.subtitle = pickerMode ? "Try File Actions from the menu" : "Hold Control for file actions"
             return
         }
-        if advanced {
+        // Unsupported files are left out; say so instead of refusing the whole selection.
+        view.subtitle = selection.count < urls.count ? "\(selection.count) of \(urls.count) files"
+            : urls.count == 1 ? urls[0].lastPathComponent : "\(urls.count) files"
+        let formats = selection.compactMap(FileFormat.detect)
+        if actions {
+            view.emptyMessage = "No file actions"
+            view.items = FileAction.allCases.filter { $0.applies(to: formats, count: urls.count) }.map(RadialItem.init(fileAction:))
+        } else if advanced {
+            view.emptyMessage = "No tool handles these files together"
             view.items = ToolID.available(for: formats).map(RadialItem.init(tool:))
-            view.emptyMessage = "No tools for this selection"
         } else {
-            let pdfTools: [ToolID] = formats.allSatisfy { $0 == .pdf } ? [.annotatePDF, .mergePDF, .organizePDF, .splitPDF] : []
-            view.items = pdfTools.filter { $0.applies(to: formats) }.map(RadialItem.init(tool:)) + ConversionMatrix.targets(for: formats).map(RadialItem.init(format:))
-            view.emptyMessage = count > 1 ? "No shared conversion for these files" : "No conversions available"
+            view.emptyMessage = "These files share no format"
+            var items: [RadialItem] = []
+            if formats.allSatisfy({ $0.category == .image }) {
+                let settings = AppSettings.shared
+                items.append(RadialItem(quickFormat: settings.quickFormat, longEdge: settings.quickLongEdge, quality: settings.quickQuality))
+            }
+            if formats.allSatisfy({ $0 == .pdf }) {
+                let tools: [ToolID] = [.annotatePDF, .mergePDF, .organizePDF, .splitPDF]
+                items += tools.filter { $0.applies(to: formats) }.map(RadialItem.init(tool:))
+            }
+            items += ConversionMatrix.targets(for: formats).filter(ConversionMatrix.canWrite).map(RadialItem.init(format:))
+            view.items = items
         }
     }
 
     private func select(_ item: RadialItem) {
-        let selectedURLs = urls
+        let selectedURLs = selection
         DiagnosticLog.log("radial select \(item.detail) for \(selectedURLs.map(\.lastPathComponent))")
         hide()
         dragMonitor?.markHandled()
@@ -185,6 +195,8 @@ final class RadialController: DragMonitorDelegate {
             switch item.action {
             case .fileAction(let action):
                 action.run(selectedURLs)
+            case .quickImage:
+                JobRunner.shared.quickImages(selectedURLs)
             case .convert(let target):
                 JobRunner.shared.convert(selectedURLs, to: target)
             case .tool(let tool):

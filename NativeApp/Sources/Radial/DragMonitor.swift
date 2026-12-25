@@ -31,15 +31,15 @@ final class DragMonitor {
     private var pollTimer: Timer?
     private var activity: NSObjectProtocol?
     private var pressChangeCount = 0
+    /// The drag pasteboard's state while no button is down. Only a real drag changes it afterwards;
+    /// drawing a selection box in Finder does not.
+    private var idleChangeCount = 0
     private var lastReadChange = 0
     private var activeURLs: [URL] = []
     private var dragInFlight = false
     private var presenting = false
     private var handled = false
     private var mouseDown = false
-    private var pressOrigin = NSPoint.zero
-    private var pressTime = Date.distantPast
-    private var pressInFinder = false
     private var pressExcluded = false
 
     static func acceptsDrag(hasFiles: Bool, types: [NSPasteboard.PasteboardType]) -> Bool {
@@ -51,13 +51,13 @@ final class DragMonitor {
     }
     private var pollTick = 0
 
-    private static let idleInterval = 1.0 / 30.0
+    // Event monitors catch presses immediately; the idle timer is only a safety net.
+    private static let idleInterval = 0.25
     private static let dragInterval = 1.0 / 60.0
-    private static let fallbackDragDistance: CGFloat = 24
-    private static let fallbackDelay: TimeInterval = 0.3
 
     func start() {
         stop()
+        idleChangeCount = NSPasteboard(name: .drag).changeCount
         let dragged = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDragged]) { [weak self] _ in
             self?.beginPressIfNeeded()
             self?.poll()
@@ -110,13 +110,10 @@ final class DragMonitor {
         handled = false
         dragInFlight = false
         activeURLs = []
-        pressOrigin = NSEvent.mouseLocation
-        pressTime = Date()
         let sourceApplication = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        pressInFinder = sourceApplication == "com.apple.finder"
         // Latch the origin at mouse-down; changing focus during a drag cannot bypass exclusions.
         pressExcluded = Self.isExcluded(sourceApplication, applications: AppSettings.shared.excludedApplications)
-        pressChangeCount = NSPasteboard(name: .drag).changeCount
+        pressChangeCount = idleChangeCount
         lastReadChange = pressChangeCount
         activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical], reason: "Tracking a file drag")
         schedulePoll(interval: Self.dragInterval)
@@ -126,15 +123,12 @@ final class DragMonitor {
     private func poll() {
         guard buttonPressed else {
             if mouseDown { finishPress() }
+            idleChangeCount = NSPasteboard(name: .drag).changeCount
             return
         }
         beginPressIfNeeded()
         guard !pressExcluded else { return }
         refreshDragPasteboard()
-        if !dragInFlight, pressInFinder, currentModifiers.shift, Date().timeIntervalSince(pressTime) >= Self.fallbackDelay, hypot(NSEvent.mouseLocation.x - pressOrigin.x, NSEvent.mouseLocation.y - pressOrigin.y) >= Self.fallbackDragDistance {
-            dragInFlight = true
-            DragDebug.log("no drag pasteboard content; assuming Finder drag from movement")
-        }
         evaluateModifiers()
         pollTick += 1
         if pollTick % 30 == 0 {
@@ -192,6 +186,7 @@ final class DragMonitor {
     private func finishPress() {
         guard mouseDown else { return }
         mouseDown = false
+        idleChangeCount = NSPasteboard(name: .drag).changeCount
         dragInFlight = false
         handled = false
         activeURLs = []

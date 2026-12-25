@@ -88,7 +88,7 @@ struct SettingsView: View {
                         .font(.system(size: 12, weight: .semibold))
                     Text("Your files. Your workflow.")
                         .font(.caption).foregroundStyle(.secondary)
-                    Text("OPEN SOURCE  /  \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Development")")
+                    Text("OPEN SOURCE  /  \(AppInfo.version)")
                         .font(.system(size: 9, weight: .bold, design: .monospaced))
                         .tracking(1.2).foregroundStyle(.tertiary)
                 }
@@ -98,24 +98,14 @@ struct SettingsView: View {
             .background(reduceTransparency ? Color(nsColor: .windowBackgroundColor) : Color(nsColor: .controlBackgroundColor).opacity(0.65))
             Divider()
             VStack(spacing: 0) {
-                HStack(alignment: .center, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("MAKE ROOM FOR FLOW")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .tracking(2).foregroundStyle(Theme.accent)
-                        Text(model.tab.title)
-                            .font(.system(size: 34, weight: .bold, design: .rounded))
-                            .contentTransition(.numericText())
-                        Text(tabDescription)
-                            .font(.system(size: 13)).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 0)
-                    FileOrbitGraphic(tab: model.tab)
-                        .frame(width: 155, height: 145)
-                        .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(model.tab.title)
+                        .font(.system(size: 26, weight: .bold, design: .rounded))
+                    Text(tabDescription)
+                        .font(.system(size: 13)).foregroundStyle(.secondary)
                 }
-                .padding(.horizontal, 30).padding(.top, 12).padding(.bottom, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 30).padding(.top, 24).padding(.bottom, 4)
                 ZStack {
                     Form {
                         switch model.tab {
@@ -146,14 +136,23 @@ struct SettingsView: View {
 
     private var tabDescription: String {
         switch model.tab {
-        case .general: return "A few thoughtful defaults. A smoother day."
-        case .appearance: return "Make your workspace feel like yours."
-        case .conversion: return "Find the balance between detail and size."
-        case .about: return "Small utility. Open possibilities."
+        case .general: return "How the wheel works, and where results go."
+        case .appearance: return "Theme and progress display."
+        case .conversion: return "Quality, the Quick preset and FFmpeg."
+        case .about: return "Version and credits."
         }
     }
 
     @ViewBuilder private var general: some View {
+        Section {
+            LabeledContent("Convert") { Text("⇧ Shift").fontWeight(.semibold) }
+            LabeledContent("Tools") { Text("⌘ Command").fontWeight(.semibold) }
+            LabeledContent("File actions") { Text("⌃ Control").fontWeight(.semibold) }
+        } header: {
+            Text("The wheel")
+        } footer: {
+            Text("Start dragging files in Finder, then hold one of these keys and drop on your choice. The menu-bar icon opens the same wheels.")
+        }
         Section("Output") {
             Picker("Save converted files", selection: $settings.outputLocation) {
                 ForEach(OutputLocation.allCases) { Text($0.title).tag($0) }
@@ -169,21 +168,8 @@ struct SettingsView: View {
                 Button("Open Login Items…") { settings.openLoginSettings() }
             }
         }
-        Section {
-            LabeledContent("Conversion wheel") {
-                Label("Shift", systemImage: "shift").labelStyle(.titleAndIcon)
-            }
-            LabeledContent("Tools wheel") {
-                Label("Command (or Option + Shift)", systemImage: "option").labelStyle(.titleAndIcon)
-            }
-            LabeledContent("File actions", value: "Control")
-        } header: {
-            Text("Drag Modifiers")
-        } footer: {
-            Text("Hold the modifier while dragging files in Finder.")
-        }
         Section("Excluded applications") {
-            Text("Drag shortcuts stay off when a drag starts in these apps. Add CorelDRAW or other design tools here. You can still use Convert Files from the menu bar.")
+            Text("Drag shortcuts stay off when a drag starts in these apps. Useful for design apps where Shift already does something while dragging. You can still use Convert Files from the menu bar.")
                 .font(.caption).foregroundStyle(.secondary)
             ForEach(settings.excludedApplications.keys.sorted(), id: \.self) { identifier in
                 HStack {
@@ -244,6 +230,26 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var conversion: some View {
+        Section {
+            Picker("Format", selection: $settings.quickFormat) {
+                ForEach(AppSettings.quickFormats.filter { $0 != .webp || FFmpeg.isAvailable || ImageIOBridge.canEncodeNatively(.webp) || settings.quickFormat == .webp }) { Text($0.displayName).tag($0) }
+            }
+            Picker("Longest edge", selection: $settings.quickLongEdge) {
+                Text("Keep size").tag(0)
+                ForEach([1080, 1600, 1920, 2560], id: \.self) { Text(verbatim: "\($0) px").tag($0) }
+            }
+            if settings.quickFormat != .png {
+                HStack {
+                    Text("Quality")
+                    Slider(value: $settings.quickQuality, in: 0.3...1.0)
+                    Text("\(Int((settings.quickQuality * 100).rounded()))%").monospacedDigit().frame(width: 44, alignment: .trailing)
+                }
+            }
+        } header: {
+            Text("Quick image")
+        } footer: {
+            Text("Drop images on Quick in the Shift wheel to resize and convert them in one go. Smaller images are never enlarged.")
+        }
         Section("Images") {
             HStack {
                 Text("JPEG / HEIC / WebP quality")
