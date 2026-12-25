@@ -1,0 +1,29 @@
+name: Build and test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      BUILD_UNIVERSAL: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install media test dependency
+        run: command -v ffmpeg >/dev/null || brew install ffmpeg
+      # Build first, so a test failure still leaves an app to try.
+      - name: Build
+        run: ./scripts/build-app.sh
+      - name: Package
+        run: |
+          source ./app.conf
+          ditto -c -k --sequesterRsrc --keepParent "dist/$APP_NAME.app" dist/app.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: dist/app.zip
+      - name: Test
+        run: ./scripts/test.sh
