@@ -45,6 +45,7 @@ struct RectangleOverlay: Identifiable {
     var label: String
 }
 
+@MainActor
 struct RectangleEditorCanvas: View {
     let image: NSImage
     let imageSize: CGSize
@@ -205,6 +206,7 @@ struct RectangleEditorCanvas: View {
     }
 }
 
+@MainActor
 struct CheckerboardBackground: View {
     var body: some View {
         Canvas { context, size in
@@ -256,6 +258,7 @@ final class ImageDocument: ObservableObject {
     }
 }
 
+@MainActor
 struct LoadingOrError: View {
     let error: String?
 

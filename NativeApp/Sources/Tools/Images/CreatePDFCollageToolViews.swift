@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+@MainActor
 struct OrderedFileList: View {
     @Binding var files: [URL]
     var thumbnails: [URL: NSImage] = [:]

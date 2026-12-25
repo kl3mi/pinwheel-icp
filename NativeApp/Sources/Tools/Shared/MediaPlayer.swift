@@ -121,6 +121,7 @@ struct PlayerSurface: NSViewRepresentable {
     }
 }
 
+@MainActor
 struct VideoStage<Footer: View>: View {
     let player: AVPlayer
     @ViewBuilder var footer: () -> Footer
@@ -138,6 +139,7 @@ struct VideoStage<Footer: View>: View {
     }
 }
 
+@MainActor
 struct TransportBar: View {
     @ObservedObject var controller: MediaController
     var showFrameSteps = true
@@ -169,6 +171,7 @@ struct TransportBar: View {
     }
 }
 
+@MainActor
 struct RangeTrack: View {
     let duration: Double
     @Binding var start: Double

@@ -135,6 +135,7 @@ struct WedgeShape: Shape {
     }
 }
 
+@MainActor
 struct RadialWheelView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = false

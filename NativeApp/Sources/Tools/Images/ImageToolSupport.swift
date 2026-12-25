@@ -81,6 +81,7 @@ struct AspectPreset: Identifiable, Hashable {
     ]
 }
 
+@MainActor
 struct ColorSwatchPicker: View {
     let title: String
     @Binding var color: Color

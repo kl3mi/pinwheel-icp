@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// Original citrus character. No agent hooks, third-party mascot assets or background monitor.
+@MainActor
 struct CitrusCompanion: View {
     @ObservedObject var state = CompanionState.shared
     private var working: Bool { state.phase == .processing }
@@ -73,6 +74,7 @@ struct CitrusCompanion: View {
 
 }
 
+@MainActor
 struct NotchJobRow: View {
     @ObservedObject var job: Job
     let cancel: () -> Void

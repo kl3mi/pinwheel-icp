@@ -45,6 +45,7 @@ extension View {
 }
 
 /// Liquid Glass grouping on macOS 26; plain content on older systems.
+@MainActor
 struct GlassGroup<Content: View>: View {
     private let content: Content
 

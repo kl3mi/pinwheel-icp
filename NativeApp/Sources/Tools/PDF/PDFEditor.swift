@@ -111,6 +111,7 @@ final class PDFEditorSession {
     }
 }
 
+@MainActor
 struct PDFEditorToolView: View {
     let session: ToolSession
     @State private var server: PDFEditorSession?

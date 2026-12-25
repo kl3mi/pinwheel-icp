@@ -33,6 +33,7 @@ extension View {
     }
 }
 
+@MainActor
 struct SegmentedPicker<T: Hashable>: View {
     @Binding var selection: T
     let options: [(T, String)]
@@ -51,6 +52,7 @@ struct SegmentedPicker<T: Hashable>: View {
 
 
 /// A brief, state-driven illustration: no permanent animation timer.
+@MainActor
 struct FileOrbitGraphic: View {
     let tab: SettingsTab
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

@@ -263,6 +263,7 @@ struct OrganizePDFToolView: View {
     }
 }
 
+@MainActor
 private struct PageCell: View {
     let index: Int
     let page: PDFPageRef

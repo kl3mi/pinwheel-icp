@@ -116,6 +116,7 @@ final class ToolWindowManager: NSObject, NSWindowDelegate {
     }
 }
 
+@MainActor
 struct ToolRootView: View {
     let session: ToolSession
 
@@ -154,6 +155,7 @@ struct ToolRootView: View {
     }
 }
 
+@MainActor
 struct WindowChrome<Content: View>: View {
     let session: ToolSession
     var saveTitle: String
@@ -198,6 +200,7 @@ struct WindowChrome<Content: View>: View {
     }
 }
 
+@MainActor
 struct ToolShell<Content: View, Sidebar: View>: View {
     let session: ToolSession
     var saveTitle = "Save copy"
@@ -229,6 +232,7 @@ struct ToolShell<Content: View, Sidebar: View>: View {
     }
 }
 
+@MainActor
 struct FormShell<Content: View>: View {
     let session: ToolSession
     var saveTitle = "Save copy"
@@ -250,6 +254,7 @@ struct FormShell<Content: View>: View {
     }
 }
 
+@MainActor
 struct SidebarSection<Content: View>: View {
     let title: String
     @ViewBuilder var content: () -> Content
@@ -266,6 +271,7 @@ struct SidebarSection<Content: View>: View {
     }
 }
 
+@MainActor
 struct FormRow<Content: View>: View {
     let title: String
     @ViewBuilder var content: () -> Content
@@ -280,6 +286,7 @@ struct FormRow<Content: View>: View {
     }
 }
 
+@MainActor
 struct FormHeading: View {
     let text: String
 
@@ -291,6 +298,7 @@ struct FormHeading: View {
     }
 }
 
+@MainActor
 struct FormHint: View {
     let text: String
 
@@ -303,6 +311,7 @@ struct FormHint: View {
     }
 }
 
+@MainActor
 struct LabeledSlider: View {
     let title: String
     @Binding var value: Double
@@ -321,6 +330,7 @@ struct LabeledSlider: View {
     }
 }
 
+@MainActor
 struct NumberField: View {
     let title: String
     @Binding var value: Int
@@ -339,6 +349,7 @@ struct NumberField: View {
     }
 }
 
+@MainActor
 struct TimecodeField: View {
     let title: String
     @Binding var seconds: Double

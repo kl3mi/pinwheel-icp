@@ -140,6 +140,7 @@ struct NormalizeAudioToolView: View {
     }
 }
 
+@MainActor
 private struct LevelColumn: View {
     let title: String
     let integrated: Double?

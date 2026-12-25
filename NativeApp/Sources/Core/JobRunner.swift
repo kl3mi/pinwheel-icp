@@ -413,6 +413,7 @@ private extension CGSize {
     func nonEmpty(or fallback: CGSize) -> CGSize { width > 0 && height > 0 ? self : fallback }
 }
 
+@MainActor
 struct JobPillView: View {
     var topInset: CGFloat = 0
     var collapsedWidth: CGFloat = 180
@@ -496,6 +497,7 @@ struct JobPillView: View {
     }
 }
 
+@MainActor
 struct JobPillRow: View {
     @ObservedObject var job: Job
     let hovering: Bool
@@ -557,6 +559,7 @@ struct JobPillRow: View {
     }
 }
 
+@MainActor
 struct JobHUDView: View {
     @ObservedObject var runner: JobRunner
 
@@ -578,6 +581,7 @@ struct JobHUDView: View {
     }
 }
 
+@MainActor
 struct JobCardView: View {
     @ObservedObject var job: Job
 
@@ -636,6 +640,7 @@ struct JobCardView: View {
 
 
 /// Acts only on explicitly completed outputs. Never edits or deletes originals.
+@MainActor
 struct JobOutputActions: View {
     @ObservedObject var job: Job
     var body: some View {

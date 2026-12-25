@@ -34,6 +34,7 @@ final class SettingsTabModel: ObservableObject {
     @Published var tab: SettingsTab = .general
 }
 
+@MainActor
 struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @ObservedObject var model: SettingsTabModel
@@ -351,6 +352,7 @@ struct SettingsView: View {
     }
 }
 
+@MainActor
 struct SettingsTabBar: View {
     @ObservedObject var model: SettingsTabModel
     @Namespace private var namespace
