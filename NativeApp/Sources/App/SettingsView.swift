@@ -51,10 +51,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 26) {
                 HStack(spacing: 10) {
                     Image(nsImage: BrandArtwork.image(size: 40)).resizable().frame(width: 40, height: 40)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Open").font(.system(size: 15, weight: .medium))
-                        Text("Tangerine").font(.system(size: 18, weight: .bold))
-                    }
+                    Text(AppInfo.name).font(.system(size: 18, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
                 }
                 .padding(.top, 20)
                 VStack(spacing: 6) {
@@ -164,7 +161,7 @@ struct SettingsView: View {
         }
         Section("General") {
             Toggle("Start automatically at login", isOn: $settings.launchAtLogin)
-            Text("Keep Open Tangerine ready in the menu bar after you restart and sign in. Move the app to Applications before enabling.")
+            Text("Keep \(AppInfo.name) ready in the menu bar after you restart and sign in. Move the app to Applications before enabling.")
                 .font(.caption).foregroundStyle(.secondary)
             if let message = settings.loginMessage {
                 Text(message).font(.caption).foregroundStyle(.orange)
@@ -241,7 +238,7 @@ struct SettingsView: View {
         } footer: {
             Text(settings.progressStyle == .card
                  ? "A floating card in the top right corner with the file name and percentage."
-                 : "An animated citrus companion below the notch, with file progress and results.")
+                 : "An animated companion below the notch, with file progress and results.")
         }
     }
 
@@ -289,7 +286,7 @@ struct SettingsView: View {
         } header: {
             Text("FFmpeg (optional)")
         } footer: {
-            Text("Open Tangerine uses Apple frameworks for most work. FFmpeg fills the gaps: MP3, FLAC, OGG, Opus, WMA, MKV, WebM, AVI, WMV, GIF and AVIF/WebP encoding on older systems.")
+            Text("\(AppInfo.name) uses Apple frameworks for most work. FFmpeg fills the gaps: MP3, FLAC, OGG, Opus, WMA, MKV, WebM, AVI, WMV, GIF and AVIF/WebP encoding on older systems.")
         }
     }
 
@@ -299,32 +296,17 @@ struct SettingsView: View {
                 Image(nsImage: BrandArtwork.image(size: 100))
                     .resizable().frame(width: 84, height: 84)
                     .shadow(color: Theme.accent.opacity(0.18), radius: 12, y: 6)
-                    .accessibilityLabel("Open Tangerine icon")
+                    .accessibilityLabel("\(AppInfo.name) icon")
                 VStack(spacing: 6) {
-                    Text("Open Tangerine").font(.system(size: 25, weight: .bold, design: .rounded))
+                    Text(AppInfo.name).font(.system(size: 25, weight: .bold, design: .rounded))
                     Text("A little less friction. A little more flow.")
                         .font(.system(size: 13)).foregroundStyle(.secondary)
                 }
-                Text("VERSION \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Development")  ·  DEVELOPER TRIAL")
+                Text("VERSION \(AppInfo.version)  ·  PERSONAL BUILD")
                     .font(.system(size: 9, weight: .semibold, design: .monospaced))
                     .tracking(1.1).foregroundStyle(.secondary)
                 Divider().padding(.horizontal, 30)
-                VStack(spacing: 7) {
-                    Text("Sintax Error Private Limited").font(.system(size: 13, weight: .semibold))
-                    Text("Free to use. Open to make better.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                HStack(spacing: 5) {
-                    Text("Made with")
-                    Image(systemName: "heart.fill").foregroundStyle(Theme.accent).accessibilityLabel("love")
-                    Text("by")
-                    Link("Hemaangg", destination: URL(string: "https://www.instagram.com/hemaangg/")!)
-                        .fontWeight(.semibold)
-                        .help("Visit Hemaangg on Instagram")
-                }
-                .font(.system(size: 13))
-                .padding(.top, 2)
-                Text("GPL-3.0-only · Based on Satsuma by plyght (MIT).\nIndependent of Tangerine. Some features remain experimental.")
+                Text("GPL-3.0-only, no warranty. Modified from Open Tangerine\n© 2026 Sintax Error Private Limited, based on Satsuma by plyght (MIT).")
                     .font(.system(size: 10)).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center).lineSpacing(3)
             }

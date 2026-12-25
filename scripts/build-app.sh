@@ -1,8 +1,13 @@
 #!/bin/bash
 set -euo pipefail
-# 0.1.11: offline PDF editing and PDF actions on the Shift wheel.
 cd "$(dirname "$0")/.."
-app="$PWD/dist/Open Tangerine.app"
+source ./app.conf
+# These go into file names and Info.plist, so reject anything that needs escaping.
+[[ "$APP_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9\ -]*$ ]] || { echo "app.conf: invalid APP_NAME" >&2; exit 1; }
+[[ "$BUNDLE_ID" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "app.conf: invalid BUNDLE_ID" >&2; exit 1; }
+[[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)*$ && "$BUILD" =~ ^[0-9]+$ ]] || { echo "app.conf: invalid VERSION or BUILD" >&2; exit 1; }
+executable="${APP_NAME// /}"
+app="$PWD/dist/$APP_NAME.app"
 module_cache="$PWD/.build/module-cache"
 mkdir -p "$app/Contents/MacOS" "$module_cache" "$PWD/.build"
 
@@ -17,7 +22,7 @@ fi
 
 binaries=()
 for arch in "${archs[@]}"; do
-  binary="$PWD/.build/OpenTangerine-$arch"
+  binary="$PWD/.build/$executable-$arch"
   find NativeApp/Sources -name '*.swift' -print0 | xargs -0 xcrun swiftc \
     -swift-version 5 -O -parse-as-library \
     -target "$arch-apple-macosx$MIN_MACOS" \
@@ -27,24 +32,23 @@ for arch in "${archs[@]}"; do
 done
 
 if (( ${#binaries[@]} > 1 )); then
-  xcrun lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/OpenTangerine"
+  xcrun lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/$executable"
 else
-  cp "${binaries[0]}" "$app/Contents/MacOS/OpenTangerine"
+  cp "${binaries[0]}" "$app/Contents/MacOS/$executable"
 fi
-chmod +x "$app/Contents/MacOS/OpenTangerine"
+chmod +x "$app/Contents/MacOS/$executable"
 
-# Preserve the legacy bundle identifier so existing settings and login registration survive updates.
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleExecutable</key><string>OpenTangerine</string>
-<key>CFBundleIdentifier</key><string>com.syntaxerror.opentangerine</string>
-<key>CFBundleName</key><string>Open Tangerine</string>
+<key>CFBundleExecutable</key><string>$executable</string>
+<key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
+<key>CFBundleName</key><string>$APP_NAME</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.11</string>
-<key>CFBundleVersion</key><string>12</string>
+<key>CFBundleShortVersionString</key><string>$VERSION</string>
+<key>CFBundleVersion</key><string>$BUILD</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
@@ -55,16 +59,17 @@ xcrun swiftc -module-cache-path "$module_cache" NativeApp/Sources/UI/BrandArtwor
 .build/make-icon "$PWD/.build/AppIcon.iconset"
 python3 scripts/package-icon.py .build/AppIcon.iconset "$app/Contents/Resources/AppIcon.icns"
 python3 scripts/package-pdf-editor.py "$app/Contents/Resources/PDFEditor"
+cp NOTICE "$app/Contents/Resources/NOTICE.txt"
 cp LICENSE "$app/Contents/Resources/GPL-3.0.txt"
 cp NativeApp/LICENSE "$app/Contents/Resources/Satsuma-MIT.txt"
 cp THIRD_PARTY_NOTICES.md "$app/Contents/Resources/THIRD_PARTY_NOTICES.md"
-# Developer trials use ad-hoc signing. Developer ID + notarization is required for trusted public distribution.
+# Ad-hoc signing is enough on the Mac that built the app.
 if [[ -n "${DEVELOPER_ID_APPLICATION:-}" ]]; then
   codesign --force --options runtime --timestamp --sign "$DEVELOPER_ID_APPLICATION" "$app"
 else
   codesign --force --sign - "$app"
 fi
 codesign --verify --deep --strict --verbose=2 "$app"
-test -x "$app/Contents/MacOS/OpenTangerine"
+test -x "$app/Contents/MacOS/$executable"
 plutil -lint "$app/Contents/Info.plist"
-printf 'Built %s (%s, macOS %s+)\n' "$app" "$(xcrun lipo -archs "$app/Contents/MacOS/OpenTangerine")" "$MIN_MACOS"
+printf 'Built %s (%s, macOS %s+)\n' "$app" "$(xcrun lipo -archs "$app/Contents/MacOS/$executable")" "$MIN_MACOS"

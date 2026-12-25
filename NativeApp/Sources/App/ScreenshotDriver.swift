@@ -185,7 +185,7 @@ enum SampleMedia {
             context.setFillColor(NSColor.white.withAlphaComponent(0.08 + CGFloat(i % 3) * 0.06).cgColor)
             context.fillEllipse(in: CGRect(x: CGFloat(width) * CGFloat((i * 7) % 10) / 10, y: CGFloat(height) * CGFloat((i * 3) % 10) / 10, width: r, height: r))
         }
-        let text = NSAttributedString(string: "OpenTangerine", attributes: [.font: NSFont.systemFont(ofSize: CGFloat(width) / 8, weight: .bold), .foregroundColor: NSColor.white])
+        let text = NSAttributedString(string: AppInfo.name, attributes: [.font: NSFont.systemFont(ofSize: CGFloat(width) / 8, weight: .bold), .foregroundColor: NSColor.white])
         let line = CTLineCreateWithAttributedString(text)
         let bounds = CTLineGetBoundsWithOptions(line, [])
         context.textPosition = CGPoint(x: (CGFloat(width) - bounds.width) / 2, y: (CGFloat(height) - bounds.height) / 2)

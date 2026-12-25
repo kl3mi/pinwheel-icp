@@ -1,5 +1,10 @@
+Modified personal build of Open Tangerine 0.1.11 (upstream commit 23226f9),
+https://github.com/sintaxerrorpvtltd/Open-Tangerine
+Modified from 25 December 2026: renamed, new icon, update checker, website,
+analytics and Windows/Linux edition removed. The git history lists every change.
+
 Open Tangerine additions: Copyright 2026 Sintax Error Private Limited.
 GPL-3.0-only. See LICENSE.
 Native app substantially based on Satsuma, Copyright 2026 plyght, MIT.
 See THIRD_PARTY_NOTICES.md and NativeApp/LICENSE.
-Independent of Tangerine; no endorsement implied.
+Not affiliated with or endorsed by Open Tangerine or Tangerine.

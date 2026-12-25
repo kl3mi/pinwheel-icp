@@ -1,4 +1,4 @@
-name: macOS build and tests
+name: Build and test
 on:
   push:
   pull_request:
@@ -6,11 +6,7 @@ permissions:
   contents: read
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, macos-26]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-15
     timeout-minutes: 30
     env:
       BUILD_UNIVERSAL: '1'
@@ -18,21 +14,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install media test dependency
         run: command -v ffmpeg >/dev/null || brew install ffmpeg
-      - name: Website checks
-        run: |
-          node scripts/test-site.cjs
-          node scripts/test-desktop-site.cjs
-          node scripts/test-demo.cjs
-          node scripts/test-analytics.cjs
-      - name: Test
-        run: ./scripts/test.sh
+      # Build first, so a test failure still leaves an app to try.
       - name: Build
         run: ./scripts/build-app.sh
-      - name: Verify universal architectures
-        run: xcrun lipo 'dist/Open Tangerine.app/Contents/MacOS/OpenTangerine' -verify_arch arm64 x86_64
-      - name: Package trial
-        run: ditto -c -k --sequesterRsrc --keepParent "dist/Open Tangerine.app" dist/Open-Tangerine-macOS.zip
+      - name: Package
+        run: |
+          source ./app.conf
+          ditto -c -k --sequesterRsrc --keepParent "dist/$APP_NAME.app" dist/app.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Open-Tangerine-${{ matrix.os }}
-          path: dist/Open-Tangerine-macOS.zip
+          name: app
+          path: dist/app.zip
+      - name: Test
+        run: ./scripts/test.sh

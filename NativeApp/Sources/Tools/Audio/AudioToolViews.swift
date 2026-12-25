@@ -111,7 +111,7 @@ struct NormalizeAudioToolView: View {
             }
             if !FFmpeg.isAvailable {
                 SidebarSection(title: "Note") {
-                    Text("Without FFmpeg, OpenTangerine applies peak normalization instead of EBU R128 loudness. Set an FFmpeg path in Settings for full loudness control.").font(.caption2).foregroundStyle(.secondary)
+                    Text("Without FFmpeg, \(AppInfo.name) applies peak normalization instead of EBU R128 loudness. Set an FFmpeg path in Settings for full loudness control.").font(.caption2).foregroundStyle(.secondary)
                 }
             }
         }
