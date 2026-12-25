@@ -1,6 +1,6 @@
 # Pinwheel
 
-A menu-bar file converter and toolbox for macOS 15 and later. Drag files, hold a key, drop on the wheel. Files are processed on this Mac, and the app makes no internet requests.
+A menu-bar file converter and toolbox for macOS 14 and later. Drag files, hold a key, drop on the wheel. Files are processed on this Mac, and the app makes no internet requests.
 
 A personal build of [Open Tangerine](https://github.com/sintaxerrorpvtltd/Open-Tangerine), without its update checker, website, analytics and Windows/Linux edition.
 

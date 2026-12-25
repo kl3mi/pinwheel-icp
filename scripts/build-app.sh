@@ -11,9 +11,9 @@ app="$PWD/dist/$APP_NAME.app"
 module_cache="$PWD/.build/module-cache"
 mkdir -p "$app/Contents/MacOS" "$module_cache" "$PWD/.build"
 
-# macOS 15 (Sequoia) is the minimum supported release. Intel (x86_64) builds are
+# macOS 14 (Sonoma) is the minimum supported release. Intel (x86_64) builds are
 # first-class; set BUILD_UNIVERSAL=1 to produce one app for Intel and Apple silicon.
-MIN_MACOS="${MACOSX_DEPLOYMENT_TARGET:-15.0}"
+MIN_MACOS="${MACOSX_DEPLOYMENT_TARGET:-14.0}"
 if [[ "${BUILD_UNIVERSAL:-0}" == "1" || "${ARCHS:-}" == "universal" ]]; then
   archs=(x86_64 arm64)
 else
@@ -49,7 +49,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$VERSION</string>
 <key>CFBundleVersion</key><string>$BUILD</string>
-<key>LSMinimumSystemVersion</key><string>15.0</string>
+<key>LSMinimumSystemVersion</key><string>$MIN_MACOS</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

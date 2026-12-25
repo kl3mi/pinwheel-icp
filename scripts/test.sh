@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-MIN_MACOS="${MACOSX_DEPLOYMENT_TARGET:-15.0}"
+MIN_MACOS="${MACOSX_DEPLOYMENT_TARGET:-14.0}"
 mkdir -p .build/module-cache .build/test-sources
 python3 scripts/package-pdf-editor.py .build/pdf-editor-test
 # Compile the app once; run each suite in a fresh process so state cannot leak.
